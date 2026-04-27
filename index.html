@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Breathe</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Raleway:wght@200;300;400&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      /* Circle gradient stops */
+      --c-core: rgba(255,255,255,0.98);
+      --c-1: rgba(210,235,255,0.92);
+      --c-2: rgba(150,195,255,0.88);
+      --c-3: rgba(90,150,250,0.84);
+      --c-4: rgba(55,90,220,0.88);
+      --c-5: rgba(25,40,160,0.94);
+      --c-6: rgba(10,15,100,1.0);
+      /* Small glow */
+      --glow-sm-in: rgba(255,255,255,0.25);
+      --glow-sm-rn: rgba(200,220,255,0.18);
+      --glow-sm-1: rgba(160,200,255,0.55);
+      --glow-sm-2: rgba(100,155,255,0.32);
+      --glow-sm-3: rgba(80,100,240,0.18);
+      --glow-sm-4: rgba(60,50,210,0.10);
+      --glow-sm-5: rgba(40,20,170,0.06);
+      /* Large glow */
+      --glow-lg-in: rgba(255,255,255,0.30);
+      --glow-lg-rn: rgba(200,220,255,0.28);
+      --glow-lg-1: rgba(160,200,255,0.70);
+      --glow-lg-2: rgba(100,155,255,0.48);
+      --glow-lg-3: rgba(80,100,240,0.30);
+      --glow-lg-4: rgba(60,50,210,0.18);
+      --glow-lg-5: rgba(40,20,170,0.10);
+      /* Misc */
+      --ripple: rgba(140,170,255,0.18);
+      --accent-bg: linear-gradient(145deg, #5535b0 0%, #28107a 100%);
+      --accent-glow: rgba(110,65,230,0.55);
+      --accent-glow2: rgba(60,25,190,0.25);
+      --pause-color: rgba(190,205,255,0.92);
+      --pause-border: rgba(130,145,230,0.30);
+      --stop-color: rgba(255,165,155,0.88);
+      --stop-border: rgba(220,100,100,0.25);
+      --thumb-a: #d0b0ff;
+      --thumb-b: #7040d0;
+      --thumb-glow1: rgba(160,90,230,0.55);
+      --thumb-glow2: rgba(100,60,200,0.27);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #000;
+      color: #fff;
+      font-family: 'Raleway', system-ui, sans-serif;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    canvas#particles {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    }
+
+    #ambient {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background: radial-gradient(ellipse 60% 50% at 50% 50%, #080418 0%, #000 70%);
+      transition: background 4s ease;
+    }
+
+    #top-bar, #stage, #bottom-bar { position: relative; z-index: 1; }
+
+    /* ── Top bar ── */
+    #top-bar {
+      width: 100%;
+      padding: 30px 40px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    #duration-label {
+      font-size: 0.68rem;
+      font-weight: 300;
+      letter-spacing: 0.28em;
+      color: #6868a0;
+      text-transform: uppercase;
+    }
+
+    #slider-row {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    #duration-display {
+      font-size: 0.92rem;
+      font-weight: 300;
+      color: #9898c8;
+      min-width: 62px;
+      text-align: center;
+      letter-spacing: 0.06em;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 240px;
+      height: 2px;
+      background: linear-gradient(to right, #3a2870, #1a1430);
+      border-radius: 2px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px; height: 13px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, var(--thumb-a), var(--thumb-b));
+      box-shadow: 0 0 8px var(--thumb-glow1), 0 0 22px var(--thumb-glow2);
+      cursor: pointer;
+      transition: box-shadow 0.2s;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      box-shadow: 0 0 14px var(--thumb-glow1), 0 0 32px var(--thumb-glow2);
+    }
+
+    #session-timer {
+      font-size: 0.72rem;
+      font-weight: 300;
+      color: #444468;
+      letter-spacing: 0.14em;
+      height: 18px;
+      transition: color 1.5s;
+    }
+
+    #session-timer.active { color: #8080b8; }
+
+    /* ── Stage ── */
+    #stage {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #circle-wrap {
+      position: relative;
+      width: 460px; height: 460px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transition: opacity 1.4s;
+    }
+
+    #circle-wrap.visible { opacity: 1; }
+
+    .ripple {
+      position: absolute;
+      border-radius: 50%;
+      width: 240px; height: 240px;
+      border: 1px solid var(--ripple);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #circle-wrap.big .ripple:nth-child(1) { animation: rippleOut 3.6s ease-out 0.0s infinite; }
+    #circle-wrap.big .ripple:nth-child(2) { animation: rippleOut 3.6s ease-out 1.2s infinite; }
+    #circle-wrap.big .ripple:nth-child(3) { animation: rippleOut 3.6s ease-out 2.4s infinite; }
+
+    @keyframes rippleOut {
+      0%   { width: 240px; height: 240px; opacity: 0.45; }
+      100% { width: 460px; height: 460px; opacity: 0; }
+    }
+
+    /* ── Circle ── */
+    #circle {
+      position: absolute;
+      border-radius: 50%;
+      width: 90px; height: 90px;
+      background: radial-gradient(circle at 38% 32%,
+        var(--c-core) 0%, var(--c-1) 10%, var(--c-2) 26%,
+        var(--c-3) 46%, var(--c-4) 65%, var(--c-5) 83%, var(--c-6) 100%);
+      box-shadow:
+        inset 0 0 18px var(--glow-sm-in),
+        0 0 0 1px var(--glow-sm-rn),
+        0 0 18px  4px var(--glow-sm-1),
+        0 0 45px 12px var(--glow-sm-2),
+        0 0 90px 28px var(--glow-sm-3),
+        0 0 160px 55px var(--glow-sm-4),
+        0 0 260px 90px var(--glow-sm-5);
+      transition:
+        width  4s cubic-bezier(0.37,0,0.63,1),
+        height 4s cubic-bezier(0.37,0,0.63,1),
+        box-shadow 4s ease;
+    }
+
+    #circle::before {
+      content: '';
+      position: absolute;
+      inset: -50%;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(120,160,255,0.10) 0%, transparent 68%);
+      filter: blur(24px);
+      pointer-events: none;
+    }
+
+    #circle.big {
+      width: 240px; height: 240px;
+      box-shadow:
+        inset 0 0 28px var(--glow-lg-in),
+        0 0 0 1px var(--glow-lg-rn),
+        0 0  28px  8px var(--glow-lg-1),
+        0 0  70px 22px var(--glow-lg-2),
+        0 0 130px 48px var(--glow-lg-3),
+        0 0 230px 88px var(--glow-lg-4),
+        0 0 380px 140px var(--glow-lg-5);
+    }
+
+    #circle.holding { animation: holdShimmer 2.8s ease-in-out infinite; }
+
+    @keyframes holdShimmer {
+      0%, 100% { filter: brightness(1) saturate(1); }
+      50%       { filter: brightness(1.18) saturate(1.12); }
+    }
+
+    /* ── Text ── */
+    #circle-text {
+      position: relative;
+      z-index: 2;
+      text-align: center;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    #phase-label {
+      font-size: 0.78rem;
+      font-weight: 300;
+      letter-spacing: 0.32em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.95);
+      text-shadow: 0 0 8px rgba(255,255,255,0.9), 0 0 22px rgba(200,225,255,0.6);
+    }
+
+    #phase-count {
+      font-size: 3rem;
+      font-weight: 200;
+      line-height: 1.05;
+      color: #fff;
+      text-shadow:
+        0 0 12px rgba(255,255,255,0.95),
+        0 0 30px rgba(180,215,255,0.75),
+        0 0 55px rgba(140,185,255,0.45);
+    }
+
+    /* ── Bottom bar ── */
+    #bottom-bar {
+      width: 100%;
+      padding: 20px 40px 46px;
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+    }
+
+    button {
+      border: none;
+      border-radius: 50px;
+      cursor: pointer;
+      font-family: 'Raleway', system-ui, sans-serif;
+      font-size: 0.75rem;
+      font-weight: 300;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      transition: transform 0.15s, box-shadow 0.25s, background 0.25s;
+    }
+
+    button:active { transform: scale(0.95); }
+
+    #btn-start {
+      background: var(--accent-bg);
+      color: rgba(255,255,255,0.92);
+      padding: 16px 58px;
+      box-shadow:
+        0 0 22px var(--accent-glow),
+        0 0 55px var(--accent-glow2),
+        inset 0 1px 0 rgba(255,255,255,0.12);
+    }
+
+    #btn-start:hover {
+      box-shadow:
+        0 0 34px var(--accent-glow),
+        0 0 80px var(--accent-glow2),
+        inset 0 1px 0 rgba(255,255,255,0.18);
+    }
+
+    #btn-pause {
+      background: rgba(255,255,255,0.03);
+      color: var(--pause-color);
+      border: 1px solid var(--pause-border);
+      padding: 14px 34px;
+      backdrop-filter: blur(12px);
+    }
+
+    #btn-pause:hover { background: rgba(255,255,255,0.06); }
+
+    #btn-stop {
+      background: rgba(255,255,255,0.03);
+      color: var(--stop-color);
+      border: 1px solid var(--stop-border);
+      padding: 14px 34px;
+      backdrop-filter: blur(12px);
+    }
+
+    #btn-stop:hover { background: rgba(255,255,255,0.06); }
+
+    /* ── Theme picker ── */
+    #theme-toggle {
+      position: fixed;
+      top: 22px; right: 28px;
+      z-index: 10;
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.10);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #666688;
+      transition: color 0.2s, background 0.2s, border-color 0.2s;
+      padding: 0;
+      backdrop-filter: blur(8px);
+    }
+
+    #theme-toggle:hover {
+      color: #aaaacc;
+      background: rgba(255,255,255,0.08);
+      border-color: rgba(255,255,255,0.20);
+    }
+
+    #theme-toggle svg { width: 16px; height: 16px; }
+
+    #theme-panel {
+      position: fixed;
+      top: 68px; right: 22px;
+      z-index: 10;
+      background: rgba(8,6,20,0.88);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px;
+      padding: 12px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      backdrop-filter: blur(20px);
+      opacity: 0;
+      transform: translateY(-6px) scale(0.97);
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      min-width: 160px;
+    }
+
+    #theme-panel.open {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: all;
+    }
+
+    .theme-option {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: background 0.18s;
+      border: 1px solid transparent;
+    }
+
+    .theme-option:hover { background: rgba(255,255,255,0.06); }
+
+    .theme-option.active {
+      background: rgba(255,255,255,0.07);
+      border-color: rgba(255,255,255,0.10);
+    }
+
+    .theme-swatch {
+      width: 22px; height: 22px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      box-shadow: 0 0 8px rgba(0,0,0,0.4);
+    }
+
+    .theme-name {
+      font-size: 0.76rem;
+      font-weight: 300;
+      letter-spacing: 0.12em;
+      color: #aaaac8;
+    }
+
+    .theme-option.active .theme-name { color: #ddddee; }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <canvas id="particles"></canvas>
+  <div id="ambient"></div>
+
+  <!-- Pencil button -->
+  <button id="theme-toggle" title="Choose theme" aria-label="Theme picker">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 20h9"/>
+      <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+    </svg>
+  </button>
+
+  <!-- Theme panel -->
+  <div id="theme-panel">
+    <div class="theme-option active" data-theme="ocean">
+      <div class="theme-swatch" style="background: linear-gradient(135deg,#6aaeff,#28107a)"></div>
+      <span class="theme-name">Ocean</span>
+    </div>
+    <div class="theme-option" data-theme="aurora">
+      <div class="theme-swatch" style="background: linear-gradient(135deg,#55d4b0,#0a3830)"></div>
+      <span class="theme-name">Aurora</span>
+    </div>
+    <div class="theme-option" data-theme="twilight">
+      <div class="theme-swatch" style="background: linear-gradient(135deg,#e890c4,#48103a)"></div>
+      <span class="theme-name">Twilight</span>
+    </div>
+    <div class="theme-option" data-theme="moonlight">
+      <div class="theme-swatch" style="background: linear-gradient(135deg,#c5d4f8,#1a2858)"></div>
+      <span class="theme-name">Moonlight</span>
+    </div>
+    <div class="theme-option" data-theme="sage">
+      <div class="theme-swatch" style="background: linear-gradient(135deg,#78d498,#0a3322)"></div>
+      <span class="theme-name">Sage</span>
+    </div>
+  </div>
+
+  <!-- Top -->
+  <div id="top-bar">
+    <div id="duration-label">Session Duration</div>
+    <div id="slider-row">
+      <input type="range" id="duration-slider" min="1" max="24" step="1" value="2" />
+      <div id="duration-display">10 min</div>
+    </div>
+    <div id="session-timer"></div>
+  </div>
+
+  <!-- Stage -->
+  <div id="stage">
+    <div id="circle-wrap">
+      <div class="ripple"></div>
+      <div class="ripple"></div>
+      <div class="ripple"></div>
+      <div id="circle"></div>
+      <div id="circle-text">
+        <div id="phase-label"></div>
+        <div id="phase-count"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Controls -->
+  <div id="bottom-bar">
+    <button id="btn-start">Start</button>
+    <button id="btn-pause" class="hidden">Pause</button>
+    <button id="btn-stop" class="hidden">Stop</button>
+  </div>
+
+  <script>
+  /* ── Themes ── */
+  const THEMES = {
+    ocean: {
+      vars: {
+        '--c-core':'rgba(255,255,255,0.98)','--c-1':'rgba(210,235,255,0.92)',
+        '--c-2':'rgba(150,195,255,0.88)','--c-3':'rgba(90,150,250,0.84)',
+        '--c-4':'rgba(55,90,220,0.88)','--c-5':'rgba(25,40,160,0.94)','--c-6':'rgba(10,15,100,1)',
+        '--glow-sm-in':'rgba(255,255,255,0.25)','--glow-sm-rn':'rgba(200,220,255,0.18)',
+        '--glow-sm-1':'rgba(160,200,255,0.55)','--glow-sm-2':'rgba(100,155,255,0.32)',
+        '--glow-sm-3':'rgba(80,100,240,0.18)','--glow-sm-4':'rgba(60,50,210,0.10)','--glow-sm-5':'rgba(40,20,170,0.06)',
+        '--glow-lg-in':'rgba(255,255,255,0.30)','--glow-lg-rn':'rgba(200,220,255,0.28)',
+        '--glow-lg-1':'rgba(160,200,255,0.70)','--glow-lg-2':'rgba(100,155,255,0.48)',
+        '--glow-lg-3':'rgba(80,100,240,0.30)','--glow-lg-4':'rgba(60,50,210,0.18)','--glow-lg-5':'rgba(40,20,170,0.10)',
+        '--ripple':'rgba(140,170,255,0.18)',
+        '--accent-bg':'linear-gradient(145deg,#5535b0 0%,#28107a 100%)',
+        '--accent-glow':'rgba(110,65,230,0.55)','--accent-glow2':'rgba(60,25,190,0.25)',
+        '--pause-color':'rgba(190,205,255,0.92)','--pause-border':'rgba(130,145,230,0.30)',
+        '--stop-color':'rgba(255,165,155,0.88)','--stop-border':'rgba(220,100,100,0.25)',
+        '--thumb-a':'#d0b0ff','--thumb-b':'#7040d0',
+        '--thumb-glow1':'rgba(160,90,230,0.55)','--thumb-glow2':'rgba(100,60,200,0.27)',
+      },
+      ambients: [
+        'radial-gradient(ellipse 55% 45% at 50% 50%,#0e0830 0%,#040110 70%,#000 100%)',
+        'radial-gradient(ellipse 55% 45% at 50% 50%,#0a1035 0%,#030210 70%,#000 100%)',
+        'radial-gradient(ellipse 38% 32% at 50% 50%,#060720 0%,#020108 70%,#000 100%)',
+        'radial-gradient(ellipse 38% 32% at 50% 50%,#070518 0%,#020108 70%,#000 100%)',
+      ],
+      particles: ['160,175,255','195,150,255'],
+    },
+    aurora: {
+      vars: {
+        '--c-core':'rgba(255,255,255,0.98)','--c-1':'rgba(200,245,235,0.92)',
+        '--c-2':'rgba(120,215,195,0.88)','--c-3':'rgba(55,175,148,0.84)',
+        '--c-4':'rgba(25,130,110,0.88)','--c-5':'rgba(10,80,66,0.94)','--c-6':'rgba(3,35,28,1)',
+        '--glow-sm-in':'rgba(255,255,255,0.22)','--glow-sm-rn':'rgba(160,230,210,0.18)',
+        '--glow-sm-1':'rgba(100,220,195,0.55)','--glow-sm-2':'rgba(50,185,158,0.32)',
+        '--glow-sm-3':'rgba(30,155,128,0.18)','--glow-sm-4':'rgba(15,110,90,0.10)','--glow-sm-5':'rgba(5,70,55,0.06)',
+        '--glow-lg-in':'rgba(255,255,255,0.28)','--glow-lg-rn':'rgba(160,230,210,0.28)',
+        '--glow-lg-1':'rgba(100,220,195,0.70)','--glow-lg-2':'rgba(50,185,158,0.48)',
+        '--glow-lg-3':'rgba(30,155,128,0.30)','--glow-lg-4':'rgba(15,110,90,0.18)','--glow-lg-5':'rgba(5,70,55,0.10)',
+        '--ripple':'rgba(80,200,175,0.18)',
+        '--accent-bg':'linear-gradient(145deg,#1a7060 0%,#0a3830 100%)',
+        '--accent-glow':'rgba(30,140,120,0.55)','--accent-glow2':'rgba(10,80,65,0.28)',
+        '--pause-color':'rgba(150,230,210,0.92)','--pause-border':'rgba(80,190,165,0.30)',
+        '--stop-color':'rgba(255,165,155,0.88)','--stop-border':'rgba(220,100,100,0.25)',
+        '--thumb-a':'#90e8d0','--thumb-b':'#1a8a6a',
+        '--thumb-glow1':'rgba(40,180,148,0.55)','--thumb-glow2':'rgba(15,120,95,0.27)',
+      },
+      ambients: [
+        'radial-gradient(ellipse 55% 45% at 50% 50%,#061e18 0%,#020a07 70%,#000 100%)',
+        'radial-gradient(ellipse 55% 45% at 50% 50%,#081a14 0%,#030c08 70%,#000 100%)',
+        'radial-gradient(ellipse 38% 32% at 50% 50%,#040e0b 0%,#010504 70%,#000 100%)',
+        'radial-gradient(ellipse 38% 32% at 50% 50%,#050f0c 0%,#020605 70%,#000 100%)',
+      ],
+      particles: ['100,215,188','140,235,210'],
+    },
+    twilight: {
+      vars: {
+        '--c-core':'rgba(255,255,255,0.98)','--c-1':'rgba(255,220,235,0.92)',
+        '--c-2':'rgba(240,165,200,0.88)','--c-3':'rgba(205,100,155,0.84)',
+        '--c-4':'rgba(160,55,110,0.88)','--c-5':'rgba(100,20,65,0.94)','--c-6':'rgba(45,5,30,1)',
+        '--glow-sm-in':'rgba(255,240,248,0.22)','--glow-sm-rn':'rgba(240,180,215,0.18)',
+        '--glow-sm-1':'rgba(235,150,200,0.55)','--glow-sm-2':'rgba(195,95,155,0.32)',
+        '--glow-sm-3':'rgba(160,55,118,0.18)','--glow-sm-4':'rgba(120,25,80,0.10)','--glow-sm-5':'rgba(80,10,50,0.06)',
+        '--glow-lg-in':'rgba(255,240,248,0.28)','--glow-lg-rn':'rgba(240,180,215,0.28)',
+        '--glow-lg-1':'rgba(235,150,200,0.70)','--glow-lg-2':'rgba(195,95,155,0.48)',
+        '--glow-lg-3':'rgba(160,55,118,0.30)','--glow-lg-4':'rgba(120,25,80,0.18)','--glow-lg-5':'rgba(80,10,50,0.10)',
+        '--ripple':'rgba(220,130,185,0.18)',
+        '--accent-bg':'linear-gradient(145deg,#8a2060 0%,#48103a 100%)',
+        '--accent-glow':'rgba(180,50,120,0.55)','--accent-glow2':'rgba(100,20,70,0.28)',
+        '--pause-color':'rgba(248,195,228,0.92)','--pause-border':'rgba(210,130,180,0.30)',
+        '--stop-color':'rgba(255,165,155,0.88)','--stop-border':'rgba(220,100,100,0.25)',
+        '--thumb-a':'#f0b0d8','--thumb-b':'#c03880',
+        '--thumb-glow1':'rgba(190,55,125,0.55)','--thumb-glow2':'rgba(120,20,75,0.27)',
+      },
+      ambients: [
+        'radial-gradient(ellipse 55% 45% at 50% 50%,#1e0818 0%,#0a0208 70%,#000 100%)',
+        'radial-gradient(ellipse 55% 45% at 50% 50%,#1a0a1e 0%,#08030a 70%,#000 100%)',
+        'radial-gradient(ellipse 38% 32% at 50% 50%,#0e0410 0%,#050106 70%,#000 100%)',
+        'radial-gradient(ellipse 38% 32% at 50% 50%,#0f050e 0%,#060105 70%,#000 100%)',
+      ],
+      particles: ['230,150,200','200,140,240'],
+    },
+    moonlight: {
+      vars: {
+        '--c-core':'rgba(255,255,255,1.0)','--c-1':'rgba(235,242,255,0.95)',
+        '--c-2':'rgba(195,212,248,0.90)','--c-3':'rgba(140,165,225,0.86)',
+        '--c-4':'rgba(85,112,195,0.88)','--c-5':'rgba(45,70,155,0.94)','--c-6':'rgba(18,30,88,1)',
+        '--glow-sm-in':'rgba(255,255,255,0.35)','--glow-sm-rn':'rgba(220,228,250,0.22)',
+        '--glow-sm-1':'rgba(200,215,250,0.50)','--glow-sm-2':'rgba(155,175,235,0.28)',
+        '--glow-sm-3':'rgba(100,130,210,0.16)','--glow-sm-4':'rgba(65,90,180,0.09)','--glow-sm-5':'rgba(35,55,140,0.05)',
+        '--glow-lg-in':'rgba(255,255,255,0.40)','--glow-lg-rn':'rgba(220,228,250,0.32)',
+        '--glow-lg-1':'rgba(200,215,250,0.65)','--glow-lg-2':'rgba(155,175,235,0.42)',
+        '--glow-lg-3':'rgba(100,130,210,0.26)','--glow-lg-4':'rgba(65,90,180,0.15)','--glow-lg-5':'rgba(35,55,140,0.08)',
+        '--ripple':'rgba(190,205,245,0.16)',
+        '--accent-bg':'linear-gradient(145deg,#3a5090 0%,#1a2858 100%)',
+        '--accent-glow':'rgba(80,110,200,0.50)','--accent-glow2':'rgba(40,65,160,0.25)',
+        '--pause-color':'rgba(215,225,252,0.92)','--pause-border':'rgba(160,180,240,0.30)',
+        '--stop-color':'rgba(255,165,155,0.88)','--stop-border':'rgba(220,100,100,0.25)',
+        '--thumb-a':'#e8eefc','--thumb-b':'#3a5090',
+        '--thumb-glow1':'rgba(80,110,200,0.50)','--thumb-glow2':'rgba(40,65,160,0.25)',
+      },
+      ambients: [
+        'radial-gradient(ellipse 55% 45% at 50% 50%,#08101e 0%,#020408 70%,#000 100%)',
+        'radial-gradient(ellipse 55% 45% at 50% 50%,#06101c 0%,#020408 70%,#000 100%)',
+        'radial-gradient(ellipse 38% 32% at 50% 50%,#040a12 0%,#010304 70%,#000 100%)',
+        'radial-gradient(ellipse 38% 32% at 50% 50%,#050b10 0%,#020304 70%,#000 100%)',
+      ],
+      particles: ['195,210,248','215,220,245'],
+    },
+    sage: {
+      vars: {
+        '--c-core':'rgba(255,255,255,0.98)','--c-1':'rgba(220,242,230,0.92)',
+        '--c-2':'rgba(158,215,183,0.88)','--c-3':'rgba(88,172,128,0.84)',
+        '--c-4':'rgba(45,128,88,0.88)','--c-5':'rgba(18,78,50,0.94)','--c-6':'rgba(5,34,20,1)',
+        '--glow-sm-in':'rgba(255,255,255,0.22)','--glow-sm-rn':'rgba(155,215,180,0.18)',
+        '--glow-sm-1':'rgba(120,200,158,0.52)','--glow-sm-2':'rgba(70,165,115,0.30)',
+        '--glow-sm-3':'rgba(40,138,90,0.16)','--glow-sm-4':'rgba(18,100,62,0.09)','--glow-sm-5':'rgba(5,60,35,0.05)',
+        '--glow-lg-in':'rgba(255,255,255,0.28)','--glow-lg-rn':'rgba(155,215,180,0.28)',
+        '--glow-lg-1':'rgba(120,200,158,0.68)','--glow-lg-2':'rgba(70,165,115,0.45)',
+        '--glow-lg-3':'rgba(40,138,90,0.28)','--glow-lg-4':'rgba(18,100,62,0.16)','--glow-lg-5':'rgba(5,60,35,0.09)',
+        '--ripple':'rgba(100,190,148,0.18)',
+        '--accent-bg':'linear-gradient(145deg,#1e6644 0%,#0a3322 100%)',
+        '--accent-glow':'rgba(40,130,80,0.52)','--accent-glow2':'rgba(12,70,40,0.26)',
+        '--pause-color':'rgba(168,228,198,0.92)','--pause-border':'rgba(100,190,148,0.30)',
+        '--stop-color':'rgba(255,165,155,0.88)','--stop-border':'rgba(220,100,100,0.25)',
+        '--thumb-a':'#b0e8c8','--thumb-b':'#1e6644',
+        '--thumb-glow1':'rgba(45,135,85,0.52)','--thumb-glow2':'rgba(15,78,44,0.26)',
+      },
+      ambients: [
+        'radial-gradient(ellipse 55% 45% at 50% 50%,#051408 0%,#010602 70%,#000 100%)',
+        'radial-gradient(ellipse 55% 45% at 50% 50%,#061510 0%,#010804 70%,#000 100%)',
+        'radial-gradient(ellipse 38% 32% at 50% 50%,#030b06 0%,#010301 70%,#000 100%)',
+        'radial-gradient(ellipse 38% 32% at 50% 50%,#040c07 0%,#010402 70%,#000 100%)',
+      ],
+      particles: ['135,205,168','168,225,188'],
+    },
+  };
+
+  let currentThemeName = 'ocean';
+  let currentAmbients  = THEMES.ocean.ambients;
+
+  function applyTheme(name) {
+    currentThemeName = name;
+    const t = THEMES[name];
+    const root = document.documentElement;
+    for (const [k, v] of Object.entries(t.vars)) root.style.setProperty(k, v);
+    currentAmbients = t.ambients;
+    // Update ambient immediately if session is running
+    if (running) ambient.style.background = currentAmbients[phaseIndex];
+    // Update particle colors
+    const [p1, p2] = t.particles;
+    pts.forEach((p, i) => { p.hue = i % 2 === 0 ? p1 : p2; });
+    // Update active state in panel
+    document.querySelectorAll('.theme-option').forEach(el => {
+      el.classList.toggle('active', el.dataset.theme === name);
+    });
+  }
+
+  /* ── Theme panel toggle ── */
+  const themeToggle = document.getElementById('theme-toggle');
+  const themePanel  = document.getElementById('theme-panel');
+
+  themeToggle.addEventListener('click', e => {
+    e.stopPropagation();
+    themePanel.classList.toggle('open');
+  });
+
+  document.addEventListener('click', () => themePanel.classList.remove('open'));
+  themePanel.addEventListener('click', e => e.stopPropagation());
+
+  document.querySelectorAll('.theme-option').forEach(el => {
+    el.addEventListener('click', () => {
+      applyTheme(el.dataset.theme);
+      themePanel.classList.remove('open');
+    });
+  });
+
+  /* ── Particle field ── */
+  const canvas = document.getElementById('particles');
+  const ctx    = canvas.getContext('2d');
+
+  function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+  resize();
+  window.addEventListener('resize', resize);
+
+  const pts = Array.from({ length: 90 }, (_, i) => ({
+    x:    Math.random() * window.innerWidth,
+    y:    Math.random() * window.innerHeight,
+    r:    Math.random() * 1.1 + 0.25,
+    vx:   (Math.random() - 0.5) * 0.07,
+    vy:   (Math.random() - 0.5) * 0.07,
+    alpha:Math.random() * 0.35 + 0.06,
+    hue:  i % 2 === 0 ? '160,175,255' : '195,150,255',
+  }));
+
+  (function drawLoop() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (const p of pts) {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${p.hue},${p.alpha})`;
+      ctx.fill();
+      p.x += p.vx; p.y += p.vy;
+      if (p.x < -2) p.x = canvas.width  + 2;
+      if (p.x > canvas.width  + 2) p.x = -2;
+      if (p.y < -2) p.y = canvas.height + 2;
+      if (p.y > canvas.height + 2) p.y = -2;
+    }
+    requestAnimationFrame(drawLoop);
+  })();
+
+  /* ── App ── */
+  const slider     = document.getElementById('duration-slider');
+  const display    = document.getElementById('duration-display');
+  const sessionEl  = document.getElementById('session-timer');
+  const circleWrap = document.getElementById('circle-wrap');
+  const circle     = document.getElementById('circle');
+  const phaseLabel = document.getElementById('phase-label');
+  const phaseCount = document.getElementById('phase-count');
+  const btnStart   = document.getElementById('btn-start');
+  const btnPause   = document.getElementById('btn-pause');
+  const btnStop    = document.getElementById('btn-stop');
+  const ambient    = document.getElementById('ambient');
+
+  slider.addEventListener('input', () => {
+    display.textContent = (slider.value * 5) + ' min';
+  });
+  display.textContent = (slider.value * 5) + ' min';
+
+  const PHASES = [
+    { label:'Breathe In',  duration:4, big:true,  hold:false },
+    { label:'Hold',        duration:4, big:true,  hold:true  },
+    { label:'Breathe Out', duration:4, big:false, hold:false },
+    { label:'Hold',        duration:4, big:false, hold:true  },
+  ];
+
+  let sessionTotal = 0, sessionElapsed = 0;
+  let phaseIndex = 0, phaseSecondsLeft = 0;
+  let paused = false, running = false, tickInterval = null;
+
+  function formatTime(s) {
+    const m = Math.floor(s / 60);
+    return m > 0 ? m + 'm ' + (s % 60) + 's' : s + 's';
+  }
+
+  function applyPhase(idx, left) {
+    const p = PHASES[idx];
+    phaseLabel.textContent = p.label;
+    phaseCount.textContent = left;
+    ambient.style.background = currentAmbients[idx];
+    circle.classList.toggle('big',     p.big);
+    circle.classList.toggle('holding', p.hold);
+    circleWrap.classList.toggle('big', p.big);
+  }
+
+  function tick() {
+    if (paused) return;
+    sessionElapsed++;
+    sessionEl.textContent = formatTime(sessionElapsed) + ' · ' + formatTime(sessionTotal);
+    if (sessionElapsed >= sessionTotal) { stopSession(); return; }
+    if (--phaseSecondsLeft <= 0) {
+      phaseIndex = (phaseIndex + 1) % PHASES.length;
+      phaseSecondsLeft = PHASES[phaseIndex].duration;
+      applyPhase(phaseIndex, phaseSecondsLeft);
+    } else {
+      phaseCount.textContent = phaseSecondsLeft;
+    }
+  }
+
+  function startSession() {
+    sessionTotal     = slider.value * 5 * 60;
+    sessionElapsed   = 0;
+    phaseIndex       = 0;
+    phaseSecondsLeft = PHASES[0].duration;
+    paused = false; running = true;
+
+    slider.disabled = true;
+    btnStart.classList.add('hidden');
+    btnPause.classList.remove('hidden');
+    btnStop.classList.remove('hidden');
+    btnPause.textContent = 'Pause';
+
+    circleWrap.classList.add('visible');
+    applyPhase(0, phaseSecondsLeft);
+    sessionEl.textContent = '0s · ' + formatTime(sessionTotal);
+    sessionEl.classList.add('active');
+
+    tickInterval = setInterval(tick, 1000);
+  }
+
+  function stopSession() {
+    clearInterval(tickInterval);
+    tickInterval = null;
+    running = paused = false;
+
+    circleWrap.classList.remove('visible', 'big');
+    circle.classList.remove('big', 'holding');
+    phaseLabel.textContent = phaseCount.textContent = sessionEl.textContent = '';
+    sessionEl.classList.remove('active');
+    ambient.style.background = currentAmbients[0];
+
+    slider.disabled = false;
+    btnStart.classList.remove('hidden');
+    btnPause.classList.add('hidden');
+    btnStop.classList.add('hidden');
+  }
+
+  function togglePause() {
+    if (!running) return;
+    paused = !paused;
+    btnPause.textContent = paused ? 'Resume' : 'Pause';
+  }
+
+  btnStart.addEventListener('click', startSession);
+  btnStop.addEventListener('click', stopSession);
+  btnPause.addEventListener('click', togglePause);
+  </script>
+</body>
+</html>
